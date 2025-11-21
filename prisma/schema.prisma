@@ -1,0 +1,92 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  // Generate the client into the app directory so it can be imported with the `@/` alias.
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Application user, backed by a Clerk user.
+/// We store a subset of profile data for joins and analytics.
+model User {
+  id          String    @id // Clerk user ID
+  email       String?   @unique
+  username    String?   @unique
+  displayName String?
+  imageUrl    String?
+  bio         String?
+  websiteUrl  String?
+  xHandle     String?
+
+  blogs    Blog[]
+  likes    Like[]
+  comments Comment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A blog post created by a user.
+model Blog {
+  id            String      @id @default(cuid())
+  title         String
+  slug          String      @unique
+  excerpt       String?
+  content       String
+  coverImageUrl String?
+  tags          String[]
+  published     Boolean     @default(true)
+  publishedAt   DateTime?
+
+  authorId String
+  author   User        @relation(fields: [authorId], references: [id])
+
+  likes    Like[]
+  comments Comment[]
+  views    BlogView[]
+
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+/// A "like" that a user gives to a blog post.
+model Like {
+  id        String   @id @default(cuid())
+  userId    String
+  blogId    String
+  user      User     @relation(fields: [userId], references: [id])
+  blog      Blog     @relation(fields: [blogId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, blogId])
+}
+
+/// A comment left by a user on a blog post.
+model Comment {
+  id        String   @id @default(cuid())
+  userId    String
+  blogId    String
+  content   String
+  user      User     @relation(fields: [userId], references: [id])
+  blog      Blog     @relation(fields: [blogId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+/// A view event for a blog post.
+/// We track userId or an anonymous session identifier so stats can be aggregated.
+model BlogView {
+  id        String   @id @default(cuid())
+  blogId    String
+  blog      Blog     @relation(fields: [blogId], references: [id])
+  userId    String?
+  sessionId String?
+  createdAt DateTime @default(now())
+}
